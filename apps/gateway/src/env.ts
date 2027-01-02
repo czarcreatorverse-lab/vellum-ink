@@ -72,7 +72,12 @@ export type Env = Omit<z.output<typeof schema>, "ROUTER_SIGNING_KEY"> & {
 };
 
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
-  const parsed = schema.safeParse(source);
+  let parsed = schema.safeParse(source);
+  // The private tier is optional, so a mistake in its settings hides it instead of stopping every other model.
+  if (!parsed.success && parsed.error.issues.every((i) => String(i.path[0]).startsWith("PRIVATE_"))) {
+    console.warn(`[gateway] the private model is off until its settings are fixed:\n${z.prettifyError(parsed.error)}`);
+    parsed = schema.safeParse(Object.fromEntries(Object.entries(source).filter(([k]) => !k.startsWith("PRIVATE_"))));
+  }
   if (!parsed.success) throw new Error(`Invalid environment:\n${z.prettifyError(parsed.error)}`);
   const env = parsed.data;
   if (env.NODE_ENV === "production") {
