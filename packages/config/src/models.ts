@@ -3,7 +3,7 @@ export type Tier = "frontier" | "fast" | "private";
 export const TIERS: Record<Tier, { label: string; blurb: string }> = {
   frontier: { label: "Frontier", blurb: "The strongest general models." },
   fast: { label: "Agent Loops", blurb: "Fast and cheap, for high-volume agents." },
-  private: { label: "Private", blurb: "Served from an operator-configured TEE endpoint." },
+  private: { label: "Private (TEE)", blurb: "Run by the provider inside a trusted execution environment." },
 };
 
 /** USD per one million tokens. */

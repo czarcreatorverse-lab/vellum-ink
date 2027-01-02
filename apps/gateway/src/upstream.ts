@@ -21,7 +21,7 @@ const DIRECT_BASE_URL: Record<DirectProvider, string> = {
 export function routesFor(env: Env, model: ModelSpec): Route[] {
   if (model.tier === "private") {
     return env.PRIVATE_BASE_URL && env.PRIVATE_MODEL
-      ? [{ baseUrl: env.PRIVATE_BASE_URL.replace(/\/$/, ""), apiKey: env.PRIVATE_API_KEY, model: env.PRIVATE_MODEL, tokenField: "max_tokens" }] : [];
+      ? [{ baseUrl: env.PRIVATE_BASE_URL, apiKey: env.PRIVATE_API_KEY, model: env.PRIVATE_MODEL, tokenField: "max_tokens" }] : [];
   }
   const routes: Route[] = [];
   if (model.openrouterId) {
@@ -116,7 +116,9 @@ export async function callUpstream(routes: Route[], req: ChatRequest, maxTokens:
     } catch (e) {
       if (e instanceof UpstreamError) throw e;
       attempts++;
-      console.warn(`[gateway] ${new URL(route.baseUrl).host} failed for ${route.model}: ${(e as Error).message}`);
+      const reason = (e as Error).message;
+      // fetch quotes a malformed header in its error, key included.
+      console.warn(`[gateway] ${new URL(route.baseUrl).host} failed for ${route.model}: ${route.apiKey ? reason.replaceAll(route.apiKey, "[key]") : reason}`);
       if (signal.aborted) break;
     }
   }

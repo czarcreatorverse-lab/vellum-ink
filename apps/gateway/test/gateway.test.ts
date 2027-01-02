@@ -388,10 +388,9 @@ describe("prepaid balance", () => {
 });
 
 describe("discovery and pricing", () => {
-  it("lists three tiers and service metadata", async () => {
+  it("lists its models and service metadata", async () => {
     const models = (await (await t.app.request("/v1/models")).json()) as { data: { tier: string; available: boolean }[] };
-    expect(new Set(models.data.map((m) => m.tier))).toEqual(new Set(["frontier", "fast", "private"]));
-    expect(models.data.find((m) => m.tier === "private")!.available).toBe(false);
+    expect(new Set(models.data.map((m) => m.tier))).toEqual(new Set(["frontier", "fast"]));
     expect(await (await t.app.request("/.well-known/x402.json")).json()).toMatchObject({ payTo: PAY_TO, receiptSigner: signerAddress() });
     expect(await (await t.app.request("/health")).json()).toMatchObject({ status: "ok", payments: "enabled" });
   });

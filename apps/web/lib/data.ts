@@ -23,8 +23,11 @@ const snapshot = (): CatalogEntry[] => MODELS.map((m) => ({
 /** Falls back to the prices shipped with this build when the gateway is unreachable. */
 export async function getCatalog(): Promise<{ live: boolean; models: CatalogEntry[]; minCharge: number }> {
   const res = await gateway<CatalogResponse>("/v1/models");
-  return res ? { live: true, models: res.data, minCharge: Number(res.min_wallet_charge_usd) } : { live: false, models: snapshot(), minCharge: Number(DEFAULT_MIN_CHARGE_USD) };
+  return res ? { live: true, models: res.data.filter((m) => m.tier !== "private" || m.available), minCharge: Number(res.min_wallet_charge_usd) } : { live: false, models: snapshot(), minCharge: Number(DEFAULT_MIN_CHARGE_USD) };
 }
+
+/** The private model, once the gateway has one. */
+export const privateModel = (models: CatalogEntry[]) => models.find((m) => m.tier === "private" && m.available);
 
 export interface Market { symbol: string; apr: number; roomUsd: number | null; /** So close to its supply cap that ordinary deposits fail. */ full: boolean }
 
