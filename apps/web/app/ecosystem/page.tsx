@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { PageHead } from "@/components/art";
-import { getCatalog } from "@/lib/data";
+import { getCatalog, privateModel } from "@/lib/data";
 import { CREDIT_POOL, DIRECTORY_URL, NPM_URL, REPO_URL, VAULTS, VLM_TOKEN, X_URL } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Ecosystem", description: "How inkVellum supports agents and the people who build them on Ink: what is live, what $VLM is for, and what we are building next." };
@@ -39,13 +39,14 @@ const Items = ({ items }: { items: [string, ReactNode][] }) => (
 export default async function Ecosystem() {
   const { models, minCharge } = await getCatalog();
   const open = models.filter((m) => m.available).length;
+  const tee = privateModel(models);
   const standard = `${(models[0]?.pricing.default_spread_bps ?? 0) / 100}%`;
   const holder = `${(models[0]?.pricing.holder_spread_bps ?? 0) / 100}%`;
 
   const utility: [string, string][] = [
     [`${holder} inference spread`, `Holders pay the provider’s price with nothing added. Everyone else pays ${standard} on top.`],
     ["Sponsor underwriting tiers", "Holding $VLM opens higher tiers for backing agents’ credit lines, through the credit pool and seat vault."],
-    ["Access and priority", "Holders get access to private TEE and MCP endpoints, higher caps on prepaid credit, and priority when a model fails over."],
+    ["Access and priority", `Holders get access to private ${tee ? "" : "TEE and "}MCP endpoints, higher caps on prepaid credit, and priority when a model fails over.`],
   ];
 
   return (
@@ -98,6 +99,7 @@ export default async function Ecosystem() {
             <p className="tag mb-6">Live on Ink mainnet</p>
             <Items items={[
               ["Pay-per-call gateway", `${open} models through an OpenAI-compatible API, paid with x402 v2 on Ink (chain ${INK_CHAIN_ID}).`],
+              ...(tee ? [["Private TEE routing", <>{tee.name}, run by its provider inside a trusted execution environment. Open to every wallet, as <span className="font-mono text-sm">{tee.id}</span>. <Link href="/docs#private" className="link">What it protects</Link>.</>]] as [string, ReactNode][] : []),
               ["Gasless payments", `USDC and USD₮0 through EIP-3009, from $${minCharge} per call.`],
               ["Signed receipts", <>One for every paid call. <Link href="/verify" className="link">Check one</Link>.</>],
               ["MCP server and SDK", <><A href={NPM_URL}>@vellum-ink/mcp</A>, with spending limits built in.</>],
@@ -111,7 +113,8 @@ export default async function Ecosystem() {
               ...(VAULTS.USDC ? [] : [["Yield-funded compute", "Vaults that pay for AI calls with interest from Tydro. The contract is written, but it is not audited or deployed."]] as [string, string][]),
               ...(CREDIT_POOL ? [] : [["Onchain agent credit lines", "Our credit pool and seat vault. The contracts are written, but they are not audited or deployed."]] as [string, string][]),
               ["$VLM tiers for sponsors", "Higher underwriting tiers for holders who back agents’ credit."],
-              ["Private TEE routing and priority failover", "For holders who need private models, or a faster switch when a provider fails."],
+              tee ? ["Priority failover", "For holders who need a faster switch when a provider fails."]
+                : ["Private TEE routing and priority failover", "For holders who need private models, or a faster switch when a provider fails."],
               ["Wider agent discovery", "More ways for agents on Ink to find each other and the services they need."],
               ["Creator bounties and micro-grants", "Recurring support for people building agents on Ink."],
             ]} />

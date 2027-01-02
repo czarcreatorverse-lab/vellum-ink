@@ -4,13 +4,16 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { PageHead } from "@/components/art";
 import { Code } from "@/components/code";
+import { getCatalog, privateModel } from "@/lib/data";
 import { CREDIT_POOL, GATEWAY_URL, NPM_URL, RECEIPT_SIGNER, REPO_URL, VAULTS, VLM_TOKEN } from "@/lib/site";
 import { CURL, mcpConfig } from "@/lib/snippets";
 
 export const metadata: Metadata = { title: "Docs", description: "How inkVellum works: paying per call, prices, receipts, spend limits, credit, the API and its errors." };
 
+export const revalidate = 60;
+
 const SECTIONS = [
-  ["start", "Quick start"], ["payment", "How a call is paid"], ["prices", "Prices"], ["requests", "Requests"], ["receipts", "Receipts"], ["limits", "Spend limits"],
+  ["start", "Quick start"], ["payment", "How a call is paid"], ["prices", "Prices"], ["requests", "Requests"], ["private", "Private models"], ["receipts", "Receipts"], ["limits", "Spend limits"],
   ["tools", "MCP tools"], ["credit", "Borrowing"], ["score", "Credit score"], ["api", "API"], ["errors", "Errors"], ["status", "What is live"],
 ] as const;
 
@@ -38,7 +41,8 @@ const STEPS = [
   ["Settle", "Once the model has answered, the payment settles on Ink and you get the answer with a signed receipt. If the model fails, you are not charged."],
 ] as const;
 
-export default function Docs() {
+export default async function Docs() {
+  const tee = privateModel((await getCatalog()).models);
   const spread = `${DEFAULT_SPREAD_BPS / 100}%`;
   return (
     <div className="wrap">
@@ -90,6 +94,15 @@ export default function Docs() {
               "A request can be up to 4 MB, and the prompt plus max_tokens must fit the model’s context.",
             ]} />
             <P>A stream settles when the model starts answering, before you receive any text. If the model then breaks off, the full amount goes to your prepaid balance.</P>
+          </Section>
+
+          <Section id="private">
+            {tee ? <P>Use the model <C>{tee.id}</C> to send a call to {tee.name}. You pay for it like any other model.</P> : <P>No private model is available right now. When one is, it appears in the <Link href="/#pricing" className="link">price table</Link> and at <C>/v1/models</C>.</P>}
+            <List items={[
+              "The provider runs the model inside a trusted execution environment (TEE), hardware built to keep the provider itself from reading your prompt or the answer.",
+              "Your request still passes through our gateway, which is not in a TEE. It does not store prompts or answers, but it has to read them to price and forward the call.",
+              "The gateway does not check the provider’s hardware proof (attestation). A receipt shows which model was used, not that it ran in a TEE.",
+            ]} />
           </Section>
 
           <Section id="receipts">
@@ -189,6 +202,7 @@ export default function Docs() {
               ["Paying per call", "Live, in USDC and USD₮0 on Ink."],
               ["Signed receipts", "Live."],
               ["Borrowing through Tydro", "Live. It uses Tydro’s own contracts, not ours."],
+              ["Private TEE models", tee ? `Live, with ${tee.name}.` : "Not available right now."],
               ["Prepaid credit", "Not open yet."],
               ["$VLM holder rate", VLM_TOKEN ? "Live. Wallets holding enough $VLM pay no markup." : `Not live. There is no $VLM token yet, so every wallet pays the standard ${spread}.`],
               ["Yield vault", VAULTS.USDC ? "Live." : `Closed until its contract has been independently audited. It is planned to keep ${PROTOCOL_FEE_BPS / 100}% of the interest as a fee.`],

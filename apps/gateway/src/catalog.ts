@@ -102,7 +102,8 @@ export class Catalog {
       object: "list",
       prices_updated_at: this.updatedAt ? new Date(this.updatedAt).toISOString() : null,
       min_wallet_charge_usd: formatAtomic(this.env.MIN_CHARGE_USD),
-      data: this.models.map((m) => ({
+      // An unconfigured private tier has no model behind it, so there is nothing to list.
+      data: this.models.filter((m) => m.tier !== "private" || this.available(m)).map((m) => ({
         id: m.id, object: "model", owned_by: "inkvellum", name: m.name, tier: m.tier, available: this.available(m),
         context_length: m.contextLength, max_output_tokens: m.maxOutputTokens,
         pricing: { unit: "usd_per_1m_tokens", wholesale: m.pricing, default_spread_bps: this.env.SPREAD_BPS, holder_spread_bps: HOLDER_SPREAD_BPS },

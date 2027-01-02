@@ -9,6 +9,8 @@ const def = <T extends z.ZodType>(schema: T, value: z.input<T>) => z.preprocess(
 const address = z.string().refine((v) => isAddress(v), "must be an address").transform((v) => getAddress(v));
 const privateKey = z.string().regex(/^0x[0-9a-fA-F]{64}$/, "must be a 0x-prefixed 32-byte key").transform((v) => v as Hex);
 const list = z.string().transform((v) => v.split(",").map((s) => s.trim()).filter(Boolean));
+/** Checked here because fetch quotes a malformed header value in its error, which would put the key in the logs. */
+const apiKey = z.string().trim().regex(/^[\x21-\x7e]+$/, "must be one line, with no spaces or special characters");
 const urls = list.pipe(z.array(z.url()));
 
 const schema = z.object({
@@ -38,9 +40,10 @@ const schema = z.object({
   ANTHROPIC_API_KEY: opt(list),
   GOOGLE_API_KEY: opt(list),
 
-  PRIVATE_BASE_URL: opt(z.url()),
-  PRIVATE_API_KEY: opt(z.string()),
-  PRIVATE_MODEL: opt(z.string()),
+  /** The private tier is listed once PRIVATE_BASE_URL and PRIVATE_MODEL are both set. Its prices are fixed: nothing refreshes them. */
+  PRIVATE_BASE_URL: opt(z.string().trim().pipe(z.url({ protocol: /^https?$/ })).transform((v) => v.replace(/\/+$/, ""))),
+  PRIVATE_API_KEY: opt(apiKey),
+  PRIVATE_MODEL: opt(z.string().trim()),
   PRIVATE_INPUT_USD_PER_1M: def(z.coerce.number().nonnegative(), 0.21),
   PRIVATE_OUTPUT_USD_PER_1M: def(z.coerce.number().nonnegative(), 1.1),
   PRIVATE_CONTEXT_LENGTH: def(z.coerce.number().int().positive(), 128_000),
@@ -80,6 +83,8 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   // Scanning Ink from block 0 would take tens of thousands of requests.
   if (env.VAULT_ADDRESSES?.length && !env.VAULT_DEPLOY_BLOCK) throw new Error("VAULT_DEPLOY_BLOCK is needed with VAULT_ADDRESSES");
   if (env.INKVELLUM_CREDIT_POOL_ADDRESS && !env.INKVELLUM_CREDIT_POOL_DEPLOY_BLOCK) throw new Error("INKVELLUM_CREDIT_POOL_DEPLOY_BLOCK is needed with INKVELLUM_CREDIT_POOL_ADDRESS");
+  if (Boolean(env.PRIVATE_BASE_URL) !== Boolean(env.PRIVATE_MODEL)) console.warn("[gateway] the private model stays hidden until both PRIVATE_BASE_URL and PRIVATE_MODEL are set.");
+  else if (env.PRIVATE_BASE_URL && !env.PRIVATE_API_KEY) console.warn("[gateway] PRIVATE_API_KEY is not set. Hosted TEE providers refuse calls without one.");
   if (!env.ROUTER_SIGNING_KEY) {
     console.warn("[gateway] ROUTER_SIGNING_KEY is not set: using a throwaway key, so receipts will not verify after a restart.");
   }
