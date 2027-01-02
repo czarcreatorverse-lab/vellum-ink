@@ -69,13 +69,20 @@ describe("private TEE model", () => {
     expect(JSON.stringify(warn.mock.calls)).toContain("[key]");
     expect(JSON.stringify(warn.mock.calls)).not.toContain("router\\nkey");
   });
-  it("refuses a malformed key without repeating it", () => {
-    for (const bad of ["tee-test\nkey", "tee-test key", "“tee-test-key”"]) {
-      let message = "";
-      try { loadEnv({ ...TEE, PRIVATE_API_KEY: bad }); } catch (e) { message = (e as Error).message; }
-      expect(message).toContain("PRIVATE_API_KEY");
-      expect(message).not.toContain("tee-test");
-    }
+  it.each([
+    ["PRIVATE_API_KEY", "tee-test\nkey"], ["PRIVATE_API_KEY", "Bearer tee-test-key"], ["PRIVATE_API_KEY", "“tee-test-key”"], ["PRIVATE_API_KEY", "<tee-test key>"],
+    ["PRIVATE_BASE_URL", "tee-test"], ["PRIVATE_INPUT_USD_PER_1M", "$tee-test"], ["PRIVATE_CONTEXT_LENGTH", "tee-test"],
+  ])("hides only the private model when %s is %j, without repeating the value", async (name, bad) => {
+    t = await setup({ ...TEE, [name]: bad });
+    expect(await listed()).toEqual([]);
+    expect((await t.post(body)).status).toBe(503);
+    expect((await paid(chat)).status).toBe(200);
+    const said = JSON.stringify(warn.mock.calls);
+    expect(said).toContain(name);
+    expect(said).not.toContain("tee-test");
+  });
+  it("still refuses to start on a mistake in any other setting", () => {
+    expect(() => loadEnv({ ...TEE, PRIVATE_API_KEY: "a b", PAY_TO_ADDRESS: "nope" })).toThrow("PAY_TO_ADDRESS");
   });
   it("says what is missing from a half-finished setup", () => {
     loadEnv({ PRIVATE_MODEL: "m" });
